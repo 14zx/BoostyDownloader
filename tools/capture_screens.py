@@ -27,7 +27,7 @@ for i,status,progress,speed in [(2,"downloading",68,3500000),(3,"downloading",37
     x=items[i-1]
     total=145*1024*1024 if status!="queued" else 0
     queues.append({"id":i,"item_id":i,"title":x["title"],"author_name":x["author_name"],"dest_tag":x["category"],"dest_root":"D:\\Boosty","status":status,"progress":progress,"bytes_done":int(total*progress/100),"bytes_total":total,"speed":speed,"part_no":1 if total else 0,"parts_total":1 if total else 0,"detail":"Видео 1 из 1" if status=="downloading" else "Готово" if status=="done" else ""})
-state={"items":items,"authors":authors,"queue":queues,"download_dir":"D:\\Boosty","account":{"name":"Демонстрационный профиль"},"demo":False,"parallelism":3,"update":{"current":"0.5.0","latest":"0.5.0","status":"current","enabled":True,"message":"Установлена актуальная версия.","checked_at":1767225600},"sync":{"status":"done","total":3,"completed":3,"authors":3,"posts":13,"errors":0,"message":"Демонстрационные данные — 3 автора, 13 публикаций","current":""}}
+state={"items":items,"authors":authors,"queue":queues,"download_dir":"D:\\Boosty","account":{"name":"Демонстрационный профиль"},"demo":False,"parallelism":3,"update":{"current":"0.5.1","latest":"0.5.1","status":"current","enabled":True,"message":"Установлена актуальная версия.","checked_at":1767225600},"sync":{"status":"done","total":3,"completed":3,"authors":3,"posts":13,"errors":0,"message":"Демонстрационные данные — 3 автора, 13 публикаций","current":""}}
 with sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,executable_path=os.environ.get('PW_CHROMIUM_EXECUTABLE'),args=['--no-sandbox'])
     page=browser.new_page(viewport={"width":1440,"height":960},device_scale_factor=1)

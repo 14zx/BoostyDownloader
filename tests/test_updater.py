@@ -13,7 +13,7 @@ import updater
 class UpdateTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory()
-        self.root=Path(self.temp.name)
+        self.root=Path(self.temp.name).resolve()
         for file in updater.REQUIRED:
             path=self.root/file
             path.parent.mkdir(parents=True,exist_ok=True)
@@ -46,7 +46,7 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(updater.check_update(self.root,self.fetch)["status"],"available")
         self.assertEqual(updater.installed_version(self.root),"0.5.0")
         r=updater.startup_update(self.root,self.fetch)
-        self.assertEqual((r["status"],r["current"]),("installed","0.6.0"))
+        self.assertEqual((r["status"],r["current"]),("installed","0.6.0"),r.get("message"))
         self.assertEqual((self.root/"app"/"server.py").read_bytes(),b"new")
         self.assert_user_files()
         self.assertFalse(updater.transaction_dir(self.root).exists())

@@ -14,7 +14,7 @@ for path in sorted([ROOT/"VERSION",ROOT/"requirements.txt",*(ROOT/"app").rglob("
     name=path.relative_to(ROOT).as_posix()
     if path.is_file() and valid_path(name):
         files[name]=hashlib.sha256(path.read_bytes()).hexdigest()
-raw=(json.dumps({"schema":1,"version":installed_version(ROOT),"files":files},indent=2,ensure_ascii=False)+"\n").encode("utf-8")
+raw=(json.dumps({"schema":1,"version":installed_version(ROOT),"files":dict(sorted(files.items()))},indent=2,ensure_ascii=False)+"\n").encode("utf-8")
 manifest_info(raw)
 parser=argparse.ArgumentParser()
 parser.add_argument("--check",action="store_true")

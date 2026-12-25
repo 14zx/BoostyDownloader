@@ -1,4 +1,5 @@
 import sys
+import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -26,6 +27,12 @@ class AuthorProfileTests(unittest.TestCase):
 
     def post(self,tags):
         return {"post_id":"abc","title":"Test","kind":"Видео","emoji":"x","published":"2025-01-02","published_at":1735779600,"excerpt":"Пример текста","category":", ".join(tags),"tags":tags}
+
+    def test_connection_closes_after_commit(self):
+        with db.connect() as conn:
+            conn.execute("SELECT 1")
+        with self.assertRaises(sqlite3.ProgrammingError):
+            conn.execute("SELECT 1")
 
     def test_first_observed_tag_is_persistent(self):
         with patch("library_db.time.time",return_value=1000):

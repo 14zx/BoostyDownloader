@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "version": "0.5.0",
+  "version": "0.5.1",
   "files": {
-    "VERSION": "a0ad50640139a524f86591157145bf1d4674ea9c065bfea21558f0f7b04430c8",
+    "VERSION": "aba951626c8690ce493cbc8f018205bb468003f61fbf00fd3d3c71cebabc0177",
     "app/boosty_client.py": "cbe40db2d70847bf284093e3f2542e4c3be15c29488527705f06d78bd0019824",
     "app/download_manager.py": "7d8c390eacb13fa3f62998f15b444f04aa9072a6e32000bcbd3a498a5a567f14",
     "app/folder_picker.py": "3815d6dd5328da592eab4dfdfed1489594deff10d94c007061b23a5ab3f2fa72",
-    "app/library_db.py": "7763dc3d813723d31d5a0387a5f7da745ae33dfa115fc4a572e1aaae08b893b3",
+    "app/library_db.py": "643d595e8bfdfe13b2dbf4720b5d16dc297b91949f6cfe3bd29f48139a0e548f",
     "app/server.py": "ebd4355ed0e698ed8cea6d1ddbd402ab88906ecd349334bf552708a10e81058c",
-    "app/static/app.js": "7f8c1e7e9ea5d2ef5f4b7c23fe9d181279e2be3e79991ff5db26f51df2063ea1",
-    "app/static/style.css": "725714438ca060ade4badef1c86bdde6c84b7f55ebe28363e67edb5ee462bf62",
+    "app/static/app.js": "e6b756ed31f5cb719e3575f004512805f13b7843c2a5679049c4e1c6032a0b3b",
+    "app/static/style.css": "7e34b6c9cfe7a22a865bc0d89490513c2a32b095a0576c1941d1770cb3b37250",
     "app/sync_manager.py": "00c5b146d6d1185252a7e3298febd5c28f93ab6aa8baeb4a89889d51cda448c8",
     "app/templates/index.html": "c59e0ed00ae5d0a94d2d49b85afe3c145839dce226b12b5eddf9db568fa79c76",
-    "app/updater.py": "76d16e47be1d46a6f7447b3f791396721c15c76bc6b3a492b6cb3006806793d1",
+    "app/updater.py": "36de1014f92792d65ebf405fd60292b586aaa3c549a0a9910ccbf68aa4f258c8",
     "requirements.txt": "76571d5df62392d623f80fd01ffeaa70a7167623978e87569060c2f44208cebe"
   }
 }

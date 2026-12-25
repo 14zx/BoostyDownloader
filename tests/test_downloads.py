@@ -85,7 +85,7 @@ class DownloadTests(unittest.TestCase):
         self.assertEqual(len(item["files"]),2)
         for f in item["files"]:
             p=Path(f["path"])
-            self.assertEqual(p.parent,self.dest/"author"/"Other")
+            self.assertEqual(p.parent.resolve(),(self.dest/"author"/"Other").resolve())
             self.assertEqual(p.read_bytes(),MP4)
             self.assertNotIn(":",p.name)
         self.assertTrue(all(not r.has_header("Authorization") and not r.has_header("Cookie") for r in op.calls))
@@ -151,7 +151,7 @@ class DownloadTests(unittest.TestCase):
         old_db=db.DB
         db.DB=db.DATA/"v02.sqlite3"
         try:
-            with sqlite3.connect(db.DB) as c:
+            with sqlite3.connect(db.DB,factory=db.ManagedConnection) as c:
                 c.executescript("""
                 CREATE TABLE authors(id INTEGER PRIMARY KEY,name TEXT,handle TEXT,emoji TEXT,slug TEXT,avatar_url TEXT,cover_url TEXT,origin TEXT,level TEXT);
                 CREATE UNIQUE INDEX author_slug ON authors(slug);

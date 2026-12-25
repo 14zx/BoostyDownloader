@@ -23,9 +23,18 @@ SEED_ITEMS = [
 ]
 
 
+class ManagedConnection(sqlite3.Connection):
+    """The default SQLite context manager commits but does not close the handle."""
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            return super().__exit__(exc_type, exc_value, traceback)
+        finally:
+            self.close()
+
+
 def connect():
     DATA.mkdir(parents=True, exist_ok=True)
-    db=sqlite3.connect(DB, timeout=15)
+    db=sqlite3.connect(DB, timeout=15, factory=ManagedConnection)
     db.row_factory=sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
     return db

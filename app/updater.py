@@ -59,9 +59,12 @@ def valid_path(name):
 def safe_target(root, name):
     if name != MANIFEST and not valid_path(name):
         raise UpdateError("Недопустимый путь обновления.")
+    root = root.resolve()
     path = root / name
-    # Reject symlinks/junctions escaping the application root, including parent folders.
-    if path.resolve() != root.resolve() / name or any(
+    # Normalize Windows short paths; resolve the parent even when the file is new.
+    # Reject symlinks/junctions, including parent folders.
+    resolved = path.resolve() if path.exists() else path.parent.resolve() / path.name
+    if resolved != path or any(
         p.is_symlink() for p in (path, *path.parents) if p != root and p.is_relative_to(root)
     ):
         raise UpdateError("Недопустимое расположение файла обновления.")
@@ -170,6 +173,7 @@ def transaction_dir(root):
 
 def recover(root):
     """Restore the previous complete version after an interruption."""
+    root = root.resolve()
     tx = transaction_dir(root)
     if not tx.exists():
         return
@@ -186,6 +190,7 @@ def recover(root):
 
 
 def apply_update(root, raw, manifest, fetch):
+    root = root.resolve()
     tx = transaction_dir(root)
     tx.mkdir(parents=True)
     try:
@@ -223,6 +228,7 @@ def apply_update(root, raw, manifest, fetch):
 
 def startup_update(root, fetch=read_remote):
     """Called before Flask or download workers start; a network failure is nonfatal."""
+    root = root.resolve()
     recover(root)  # Fail closed if a prior interrupted transaction cannot be repaired.
     opts = settings(root)
     if not (opts["enabled"] or opts["pending"]):
@@ -241,4 +247,5 @@ def startup_update(root, fetch=read_remote):
     except (OSError, ValueError, UpdateError) as exc:
         if (transaction_dir(root) / "journal.json").exists():
             raise UpdateError("Не удалось восстановить предыдущую версию.") from exc
-        return record(root, "error", "Обновление недоступно; запускается установленная версия.")
+        reason = str(exc) if isinstance(exc, UpdateError) else type(exc).__name__
+        return record(root, "error", "Обновление недоступно; запускается установленная версия. " + reason)
