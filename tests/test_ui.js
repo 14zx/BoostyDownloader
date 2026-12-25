@@ -1,0 +1,31 @@
+/* Logic test for the UI's selection across pages, no browser or account needed. */
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const vm=require("node:vm");
+const path=require("node:path");
+let source=fs.readFileSync(path.join(__dirname,"../app/static/app.js"),"utf8");
+source=source.slice(0,source.indexOf('document.querySelectorAll(".nav").forEach(b=>b.onclick=()=>go(b.dataset.page));'));
+const context=vm.createContext({console,Intl});
+vm.runInContext(source+`
+state.page="catalog";
+state.authorFilter="1";
+state.items=Array.from({length:572},(_,i)=>({id:i+1,author_id:1,kind:i===99?"Фото":"Видео",title:"Эпизод "+i,author_name:"Автор",published:"2026-01-01",available:1,downloaded:i===4,tags:i<300?[{key:"horror",title:"Мир хорроров"}]:[{key:"other",title:"Другая серия"}],emoji:"🎬"}));
+state.selectedTags.add("horror");
+const one=filtered().length;
+const oneReady=filtered().filter(eligible).length;
+state.selectedTags.add("other");
+const both=filtered().length;
+const bothReady=filtered().filter(eligible).length;
+const markup=paginated(filtered());
+const rendered=(markup.match(/class="card "/g)||[]).length;
+state.sort="title";
+const titleSorted=filtered()[2].title;
+globalThis.result={one,oneReady,both,bothReady,rendered,titleSorted};
+`,context);
+assert.equal(context.result.one,300);
+assert.equal(context.result.oneReady,298);
+assert.equal(context.result.both,572);
+assert.equal(context.result.bothReady,570);
+assert.equal(context.result.rendered,48);
+assert.equal(context.result.titleSorted,"Эпизод 2");
+console.log("UI filter test: two tags select all 572 records across 48-card pages; downloaded/non-video exclusions verified.");

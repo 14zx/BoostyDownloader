@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Boosty Downloader</title><link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
+</head>
+<body>
+<header class="topbar"><div class="brand"><div class="logo">B</div><div><b>Boosty Downloader</b><small>Локальная медиатека</small></div></div><div class="topright"><span class="demo" id="modeBadge">BOOSTY</span><button class="btn ghost" id="settingsBtn">⚙ Настройки</button></div></header>
+<div class="layout">
+<aside class="sidebar">
+<div class="navlabel">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+<button class="nav" data-page="home">⌂ <span>Обзор</span></button>
+<button class="nav" data-page="catalog">▦ <span>Каталог</span></button>
+<button class="nav" data-page="downloads">⇩ <span>Загрузки <i id="queueBadge">0</i></span></button>
+<button class="nav" data-page="library">▣ <span>Медиатека</span></button>
+<div class="navlabel space">УПРАВЛЕНИЕ</div>
+<button class="nav active" data-page="authors">♙ <span>Авторы</span></button>
+<button class="nav" data-page="categories">◇ <span>Категории</span></button>
+<div class="storage"><small>МЕСТО ХРАНЕНИЯ</small><b id="folderShort">downloads</b><div class="storagebar"><span></span></div><small>Папка библиотеки</small><button class="textbtn" id="folderBtn">Изменить путь →</button></div>
+<div class="profile"><div class="avatar">U</div><div><b id="profileName">Не подключён</b><small id="profileStatus">Аккаунт Boosty</small></div></div>
+</aside>
+<main id="main" class="main"><div class="loading">Загружаю библиотеку…</div></main>
+</div>
+<div id="toast" class="toast"></div><div id="modalRoot"></div>
+<script src="{{ url_for('static',filename='app.js') }}"></script>
+</body></html>
