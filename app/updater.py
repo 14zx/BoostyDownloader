@@ -240,7 +240,7 @@ def startup_update(root, fetch=read_remote):
         if version_tuple(latest) <= version_tuple(installed_version(root)):
             set_settings(root, pending=False)
             return record(root, "current", "Установлена актуальная версия.", latest)
-        print(f"Устанавливаю обновление {latest}...", flush=True)
+        print(f"Installing update {latest}...", flush=True)
         apply_update(root, raw, manifest, fetch)
         set_settings(root, pending=False)
         return record(root, "installed", "Обновление успешно установлено.", latest)

@@ -1,4 +1,6 @@
 import hashlib
+import io
+from contextlib import redirect_stdout
 import json
 from pathlib import Path
 import sys
@@ -51,6 +53,13 @@ class UpdateTests(unittest.TestCase):
         self.assert_user_files()
         self.assertFalse(updater.transaction_dir(self.root).exists())
         self.assertEqual(updater.startup_update(self.root,self.fetch)["status"],"current")
+
+    def test_update_with_ascii_console(self):
+        console=io.TextIOWrapper(io.BytesIO(),encoding="ascii")
+        with redirect_stdout(console):
+            r=updater.startup_update(self.root,self.fetch)
+        self.assertEqual(r["current"],"0.6.0",r.get("message"))
+        console.close()
 
     def test_disabled_manual_schedule(self):
         updater.set_settings(self.root,enabled=False)
