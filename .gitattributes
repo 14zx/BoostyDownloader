@@ -7,3 +7,6 @@
 *.png binary
 *.jpg binary
 *.webp binary
+VERSION text eol=lf
+requirements.txt text eol=lf
+update-manifest.json text eol=lf

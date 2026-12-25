@@ -1,6 +1,7 @@
 from pathlib import Path
 import sqlite3
 import json
+import time
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -52,7 +53,7 @@ def init_db():
                 db.execute(f"ALTER TABLE authors ADD COLUMN {name} {spec}")
         db.execute("CREATE UNIQUE INDEX IF NOT EXISTS author_slug ON authors(slug)")
         item_cols={r[1] for r in db.execute("PRAGMA table_info(items)")}
-        for name,spec in [("tags_json","TEXT"),("available","INTEGER NOT NULL DEFAULT 1"),("downloaded_at","INTEGER NOT NULL DEFAULT 0")]:
+        for name,spec in [("tags_json","TEXT"),("available","INTEGER NOT NULL DEFAULT 1"),("downloaded_at","INTEGER NOT NULL DEFAULT 0"),("published_at","INTEGER NOT NULL DEFAULT 0"),("excerpt","TEXT NOT NULL DEFAULT ''")]:
             if name not in item_cols:
                 db.execute(f"ALTER TABLE items ADD COLUMN {name} {spec}")
         queue_cols={r[1] for r in db.execute("PRAGMA table_info(queue)")}
@@ -66,6 +67,12 @@ def init_db():
             part_no INTEGER NOT NULL, quality TEXT NOT NULL, path TEXT NOT NULL, bytes INTEGER NOT NULL,
             UNIQUE(item_id,part_no)
         )""")
+        had_tag_history = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='author_tag_history'").fetchone()
+        db.execute("""CREATE TABLE IF NOT EXISTS author_tag_history(
+            author_id INTEGER NOT NULL REFERENCES authors(id) ON DELETE CASCADE,
+            tag_key TEXT NOT NULL, first_seen INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY(author_id,tag_key)
+        )""")
         db.execute("UPDATE queue SET status='paused',detail='Приложение было закрыто во время загрузки',speed=0 WHERE status='downloading'")
         if not db.execute("SELECT 1 FROM authors WHERE origin='demo'").fetchone():
             for a in SEED_AUTHORS:
@@ -75,6 +82,11 @@ def init_db():
             for title,author,kind,cat,size,emoji,date,done in SEED_ITEMS:
                 db.execute("""INSERT INTO items(title,author_id,kind,category,size,emoji,published,downloaded,source_id)
                 VALUES(?,?,?,?,?,?,?,?,?)""",(title,demo_ids[author-1],kind,cat,size,emoji,date,done,"demo:"+str(author)+":"+title))
+        # Existing tags predate observation tracking: their first local detection is unknown.
+        if not had_tag_history:
+            for row in db.execute("SELECT author_id,tags_json,category FROM items"):
+                for t in normalized_tags(row):
+                    db.execute("INSERT OR IGNORE INTO author_tag_history VALUES(?,?,0)",(row["author_id"],t["key"]))
         db.execute("INSERT OR IGNORE INTO settings VALUES('download_dir',?)",(str(ROOT/"downloads"),))
         db.execute("INSERT OR IGNORE INTO settings VALUES('download_parallelism','3')")
 
@@ -113,11 +125,14 @@ def save_posts(author_id, slug, posts):
             tags=p.get("tags")
             if tags is None:
                 tags=[t.strip() for t in p["category"].split(",") if t.strip()]
-            db.execute("""INSERT INTO items(title,author_id,kind,category,size,emoji,published,downloaded,source_id,tags_json,available)
-              VALUES(?,?,?,?,'',?,?,0,?,?,1) ON CONFLICT(source_id) DO UPDATE SET
+            db.execute("""INSERT INTO items(title,author_id,kind,category,size,emoji,published,downloaded,source_id,tags_json,available,published_at,excerpt)
+              VALUES(?,?,?,?,'',?,?,0,?,?,1,?,?) ON CONFLICT(source_id) DO UPDATE SET
               title=excluded.title,kind=excluded.kind,category=excluded.category,emoji=excluded.emoji,published=excluded.published,
-              tags_json=excluded.tags_json,available=1""",
-              (p["title"],author_id,p["kind"],p["category"],p["emoji"],p["published"],slug+":"+p["post_id"],json.dumps(tags,ensure_ascii=False)))
+              tags_json=excluded.tags_json,available=1,published_at=excluded.published_at,excerpt=excluded.excerpt""",
+              (p["title"],author_id,p["kind"],p["category"],p["emoji"],p["published"],slug+":"+p["post_id"],json.dumps(tags,ensure_ascii=False),p.get("published_at",0),p.get("excerpt","")))
+            for title in tags:
+                if isinstance(title,str) and title.strip():
+                    db.execute("INSERT OR IGNORE INTO author_tag_history VALUES(?,?,?)",(author_id,title.strip().casefold(),int(time.time())))
         keep={slug+":"+p["post_id"] for p in posts}
         for row in db.execute("SELECT id,source_id,downloaded FROM items WHERE author_id=?",(author_id,)).fetchall():
             if row["source_id"] not in keep:
@@ -158,6 +173,7 @@ def state_for(mode):
         folder=db.execute("SELECT value FROM settings WHERE key='download_dir'").fetchone()[0]
         slots=parallelism(db)
         file_rows=db.execute("SELECT * FROM media_files ORDER BY part_no").fetchall()
+        first_seen={(r["author_id"],r["tag_key"]):r["first_seen"] for r in db.execute("SELECT * FROM author_tag_history")}
     grouped={}
     for f in file_rows:
         exists=file_present(f)
@@ -166,6 +182,7 @@ def state_for(mode):
     for x in items:
         d=dict(x)
         d["tags"]=normalized_tags(x)
+        d["tag_first_seen"]={t["key"]:first_seen.get((x["author_id"],t["key"]),0) for t in d["tags"]}
         d["files"]=grouped.get(x["id"],[])
         if not d["downloaded_at"] and d["files"]:
             # Legacy 0.3 did not record timestamps; estimate from the last local file modification.

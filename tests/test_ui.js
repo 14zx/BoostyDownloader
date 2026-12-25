@@ -29,3 +29,29 @@ assert.equal(context.result.bothReady,570);
 assert.equal(context.result.rendered,48);
 assert.equal(context.result.titleSorted,"Эпизод 2");
 console.log("UI filter test: two tags select all 572 records across 48-card pages; downloaded/non-video exclusions verified.");
+vm.runInContext(`
+state.page="author-profile";state.profileView="feed";state.authorFilter="1";state.filter="Все";state.search="";state.statusFilter="all";state.selectedTags.clear();state.sort="new";
+state.authors=[{id:1,name:"Автор",handle:"@author",slug:"author",post_count:3}];
+state.items=[
+ {id:1,author_id:1,author_name:"Автор",title:"Первый пост",published:"2026-01-03",published_at:Date.UTC(2026,0,3,10)/1000,kind:"Видео",available:1,downloaded:0,tags:[{key:"one",title:"Серия 1"}],tag_first_seen:{one:1000}},
+ {id:2,author_id:1,author_name:"Автор",title:"Второй пост",published:"2026-01-03",published_at:Date.UTC(2026,0,3,15)/1000,kind:"Видео",available:1,downloaded:0,tags:[{key:"one",title:"Серия 1"}],tag_first_seen:{one:1000}},
+ {id:3,author_id:1,author_name:"Автор",title:"Третий пост",published:"2026-01-06",kind:"Видео",available:1,downloaded:0,excerpt:"<script>alert(1)</script>",tags:[{key:"two",title:"Серия 2"}],tag_first_seen:{two:2000}},
+ {id:4,author_id:2,author_name:"Другой",title:"Другой автор",published:"2026-01-07",kind:"Видео",available:1,downloaded:0,tags:[{key:"one",title:"Серия 1"}]}
+];
+const feedOrder=filtered().map(x=>x.id);
+const profile=authorProfile();
+state.dateFrom="2026-01-04";const datePosts=filtered().map(x=>x.id);state.dateFrom="";
+state.tagSort="firstNew";const tagOrder=availableTags().map(x=>x.key);
+state.tagDateFrom="2026-01-04";const tagFilter=filteredTags().map(x=>x.key);state.tagDateFrom="";
+state.page="author-profile";state.profileView="tags";const tagMarkup=authorProfile();
+globalThis.profileResult={feedOrder,datePosts,tagOrder,tagFilter,profile,tagMarkup};
+`,context);
+assert.equal(JSON.stringify(context.profileResult.feedOrder),JSON.stringify([3,2,1]));
+assert.equal(JSON.stringify(context.profileResult.datePosts),JSON.stringify([3]));
+assert.equal(JSON.stringify(context.profileResult.tagOrder),JSON.stringify(["two","one"]));
+assert.equal(JSON.stringify(context.profileResult.tagFilter),JSON.stringify(["two"]));
+assert.ok(context.profileResult.profile.includes('class="feed-post'));
+assert.ok(context.profileResult.profile.includes("&lt;script&gt;"));
+assert.ok(!context.profileResult.profile.includes("<script>alert"));
+assert.ok(context.profileResult.tagMarkup.includes("Последний пост"));
+console.log("Author profile test: reverse chronology, timestamp tie-break, date filters, tag dates and safe excerpt rendering verified.");

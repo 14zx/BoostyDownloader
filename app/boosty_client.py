@@ -4,6 +4,7 @@ import re
 import uuid
 from urllib import request, error, parse
 from datetime import datetime, timezone
+from html.parser import HTMLParser
 
 BASE = "https://api.boosty.to/v1/"
 SLUG = re.compile(r"[A-Za-z0-9_.-]{1,100}\Z")
@@ -66,6 +67,65 @@ def author_info(blog, fallback="", source="manual", level=""):
         "cover_url": image_url(blog.get("coverUrl")),
         "origin": source, "level": clean(level),
     }
+
+class _PlainText(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+    def handle_data(self, value):
+        self.parts.append(value)
+    def handle_starttag(self, tag, attrs):
+        if tag in {"br", "p", "div", "li"}:
+            self.parts.append("\n")
+
+
+def post_excerpt(blocks):
+    """Only plain text already returned for an accessible post, never media URLs."""
+    parts = []
+    for block in blocks if isinstance(blocks, list) else []:
+        if not isinstance(block, dict) or block.get("type") != "text":
+            continue
+        value = block.get("content") or block.get("text")
+        if not isinstance(value, str):
+            continue
+        # Some text blocks serialize Draft.js-style text; ignore unknown JSON objects.
+        if value.lstrip().startswith(("{", "[")):
+            try:
+                rich = json.loads(value)
+                if isinstance(rich, dict) and isinstance(rich.get("blocks"), list):
+                    value = "\n".join(b.get("text", "") for b in rich["blocks"]
+                                      if isinstance(b, dict) and isinstance(b.get("text"), str))
+                else:
+                    continue
+            except ValueError:
+                pass
+        try:
+            parser = _PlainText()
+            parser.feed(value[:6000])
+            value = "".join(parser.parts)
+        except (ValueError, AssertionError):
+            pass
+        value = "\n".join(" ".join(line.split()) for line in value.splitlines()).strip()
+        if value:
+            parts.append(value)
+        if sum(map(len, parts)) >= 1200:
+            break
+    return "\n\n".join(parts)[:1200]
+
+
+def publication_date(row):
+    for name in ("publishTime", "createdAt", "sortOrder"):
+        try:
+            ts = float(row.get(name))
+            if ts > 10**11:
+                ts /= 1000
+            date = datetime.fromtimestamp(ts, timezone.utc)
+            if 2000 <= date.year <= 2100:
+                return date.strftime("%Y-%m-%d"), int(ts)
+        except (ValueError, TypeError, OverflowError, OSError):
+            pass
+    return "", 0
+
 
 class NoRedirect(request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -174,17 +234,15 @@ class BoostyClient:
                 pid=row.get("id","")
                 if not isinstance(pid,str) or not POST_ID.fullmatch(pid):
                     continue
-                types={x.get("type") for x in (row.get("data") or []) if isinstance(x,dict)}
+                blocks=row.get("data") or []
+                types={x.get("type") for x in blocks if isinstance(x,dict)}
                 kind,emoji=next(((k,e) for t,k,e in [("ok_video","Видео","🎬"),("video","Видео","🎬"),("image","Фото","🖼️"),("audio","Аудио","🎧"),("file","Файл","📎")] if t in types),("Пост","📝"))
                 tags=[clean(t.get("title")) for t in (row.get("tags") or []) if isinstance(t,dict)]
                 tags=list(dict.fromkeys(t for t in tags if t))
-                date=""
-                try:
-                    ts=row.get("publishTime") or row.get("createdAt") or row.get("sortOrder")
-                    date=datetime.fromtimestamp(float(ts),timezone.utc).strftime("%Y-%m-%d")
-                except (ValueError,TypeError,OverflowError,OSError):
-                    pass
-                result[pid]={"post_id":pid,"title":clean(row.get("title")) or "Без названия","kind":kind,"emoji":emoji,"category":", ".join(tags)[:300],"tags":tags,"published":date}
+                date,ts=publication_date(row)
+                result[pid]={"post_id":pid,"title":clean(row.get("title")) or "Без названия","kind":kind,"emoji":emoji,
+                             "category":", ".join(tags)[:300],"tags":tags,"published":date,
+                             "published_at":ts,"excerpt":post_excerpt(blocks)}
             meta=page.get("extra") or {}
             if not rows or meta.get("isLast") is True:
                 return list(result.values())

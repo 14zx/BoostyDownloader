@@ -12,6 +12,7 @@ from boosty_client import BoostyClient, BoostyError, normalize_token
 from library_db import ROOT, connect, init_db, upsert_authors, save_posts, state_for, set_parallelism
 from download_manager import QueueWorker, enqueue, change_job, bulk_control
 from sync_manager import SyncManager
+import updater
 
 LOGS=ROOT/"logs"
 LOGS.mkdir(exist_ok=True)
@@ -29,6 +30,7 @@ def client():
 worker=QueueWorker(client)
 sync_manager=SyncManager()
 folder_dialog_lock=Lock()
+update_lock=Lock()
 
 @app.before_request
 def local_only():
@@ -72,6 +74,7 @@ def state():
     with auth_lock:
         data["account"]=auth["account"]
     data["sync"]=sync_manager.snapshot()
+    data["update"]=updater.status(ROOT)
     return jsonify(data)
 
 @app.post("/api/auth/connect")
@@ -219,6 +222,33 @@ def open_media_folder(file_id):
     except OSError:
         raise BoostyError("Не удалось открыть папку.",400) from None
     return jsonify(ok=True)
+
+@app.post("/api/update/check")
+def check_app_update():
+    body()
+    if not update_lock.acquire(blocking=False):
+        raise BoostyError("Проверка обновлений уже идёт.",409)
+    try:
+        return jsonify(update=updater.check_update(ROOT))
+    finally:
+        update_lock.release()
+
+
+@app.post("/api/update/settings")
+def update_settings():
+    data=body()
+    enabled=data.get("enabled")
+    pending=data.get("pending")
+    if (enabled is not None and type(enabled) is not bool) or (pending is not None and type(pending) is not bool):
+        raise BoostyError("Некорректная настройка обновления.",400)
+    if not update_lock.acquire(blocking=False):
+        raise BoostyError("Проверка обновлений уже идёт.",409)
+    try:
+        updater.set_settings(ROOT,enabled=enabled,pending=pending)
+        return jsonify(update=updater.status(ROOT))
+    finally:
+        update_lock.release()
+
 
 @app.post("/api/settings/parallelism")
 def change_parallelism():
