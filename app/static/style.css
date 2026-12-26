@@ -93,3 +93,19 @@
 .tag-history-row.chosen{background:#282139}
 @media(max-width:1100px){.profile-controls{grid-template-columns:1fr}.profile-controls>.date-toolbar{justify-content:flex-start}}
 @media(max-width:850px){.tag-history-name{grid-column:1/-1}.tag-history-row>div:first-child{grid-column:auto}.author-view .profile-cover{height:80px}}
+
+/* Local authorization import: JSON is the primary workflow. */
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:17px 0 16px;border:1px solid #373645;border-radius:10px;background:#14151b}
+.auth-tabs button{border:1px solid transparent;border-radius:7px;background:transparent;color:#a6a4b7;padding:10px 12px;font-weight:600;cursor:pointer}
+.auth-tabs button.active{background:#33284c;border-color:#55406f;color:#dfcaff}
+.auth-tabs button:focus-visible{outline:2px solid #a17aef;outline-offset:2px}
+.auth-tabs button:disabled{opacity:.55}
+.auth-label{display:block;color:#ceccd9;font-size:12px;font-weight:600;margin:0 0 4px}
+.auth-json{resize:vertical;min-height:145px;max-height:300px;line-height:1.55;font:12px Consolas,monospace;white-space:pre;overflow:auto;tab-size:2}
+.auth-file-row{display:flex;flex-direction:column;gap:7px;margin:14px 0}
+.auth-file-row label{color:#bab6c9;font-size:12px}
+.auth-file-row input{width:100%;font-size:12px;color:#a6a4b7;max-width:100%;overflow:hidden}
+.auth-file-row input::file-selector-button{border:1px solid #3e3d4d;border-radius:7px;background:#252630;color:#e5e5ee;padding:8px 11px;margin-right:10px;font:inherit;cursor:pointer}
+.auth-import-status{padding:10px 12px;border:1px solid #393545;background:#21202c;color:#b5adc5;border-radius:8px;font-size:12px;line-height:1.5;margin:12px 0}
+.auth-import-status.ready{background:#20332e;border-color:#34584a;color:#a3dcbd}
+.modal .auth-privacy{margin:14px 0;color:#9796a8;font-size:11px}

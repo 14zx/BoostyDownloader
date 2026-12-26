@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let state={items:[],authors:[],queue:[],download_dir:"",parallelism:3,sync:{status:"idle"},account:null,mode:"real",page:"authors",profileView:"feed",dateFrom:"",dateTo:"",update:{enabled:true,current:"0.5.2"},filter:"Все",authorFilter:"all",search:"",authorSearch:"",selected:new Set(),selectedTags:new Set(),tagSearch:"",tagSort:"count",tagDateFrom:"",tagDateTo:"",tagDateBasis:"first",sort:"old",statusFilter:"all",pageNum:1,quality:"best",busy:false};
+let state={items:[],authors:[],queue:[],download_dir:"",parallelism:3,sync:{status:"idle"},account:null,mode:"real",page:"authors",profileView:"feed",dateFrom:"",dateTo:"",update:{enabled:true,current:"0.5.3"},filter:"Все",authorFilter:"all",search:"",authorSearch:"",selected:new Set(),selectedTags:new Set(),tagSearch:"",tagSort:"count",tagDateFrom:"",tagDateTo:"",tagDateBasis:"first",sort:"old",statusFilter:"all",pageNum:1,quality:"best",busy:false};
 const demo=()=>state.mode==="demo";
 async function api(url,body){let r=await fetch(url,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});let d;try{d=await r.json()}catch{throw Error("Некорректный ответ локального сервера.")}if(!r.ok)throw Error(d.error||"Ошибка "+r.status);return d}
 async function refresh(){Object.assign(state,await api("/api/state?mode="+state.mode));$("#queueBadge").textContent=state.queue.filter(q=>q.status!=="done").length;$("#folderShort").textContent=state.download_dir.split(/[\\/]/).filter(Boolean).slice(-2).join("\\");$("#profileName").textContent=state.account?.name||"Не подключён";$("#profileStatus").textContent=state.account?"Аккаунт Boosty подключён":"Аккаунт Boosty";$("#modeBadge").textContent=demo()?"ДЕМО":"BOOSTY";if($("#versionLabel"))$("#versionLabel").textContent=state.update?.current?"· v"+state.update.current:"";render()}
@@ -14,7 +14,7 @@ function authorCards(){
  if(!filtered.length)return `<div class="empty-state"><div class="empty-icon">◎</div><h3>${state.authors.length?"Авторы не найдены":"Добавьте первого автора"}</h3><p>${state.authors.length?"Измените поисковый запрос.":"Подключите аккаунт и импортируйте подписки или вставьте ссылку на блог."}</p></div>`;
  return `<div class="authors-grid">${filtered.map(a=>`<article class="author-tile"><div class="author-banner">${a.cover_url?`<img src="${esc(a.cover_url)}" alt="" referrerpolicy="no-referrer" loading="lazy">`:""}</div><div class="author-inner">${authorFace(a)}<div class="author-info"><h3>${esc(a.name)}</h3><div class="muted">${esc(a.handle)}</div><div class="author-meta"><span class="pill">${a.origin==="subscription"?"Подписка":a.origin==="demo"?"Демо":"Добавлен вручную"}</span>${a.level?`<span class="muted">${esc(a.level)}</span>`:""}</div></div><div class="author-footer"><span class="muted">${a.post_count} публикаций в каталоге</span><button class="btn" data-author="${a.id}" ${busy()}>Открыть профиль →</button></div>${a.slug?`<div class="author-footer secondary-row"><a href="https://boosty.to/${encodeURIComponent(a.slug)}" target="_blank" rel="noopener noreferrer">Открыть Boosty ↗</a><button class="btn ghost" data-posts="${a.id}" ${busy()}>↻ Подгрузить</button></div>`:""}</div></article>`).join("")}</div>`;
 }
-function authPanel(){return `<div class="connect-panel"><div class="connect-icon">${state.account?"✓":"⇄"}</div><div class="connect-copy"><h3>${state.account?`Подключён: ${esc(state.account.name)}`:"Подключите аккаунт Boosty"}</h3><p>${state.account?"Авторы и каталоги обновляются автоматически после подключения.":"Используйте auth_token из вашего config.json. Токен хранится только до закрытия приложения."}</p></div><div class="head-actions">${state.account?`<button class="btn" id="disconnect" ${busy()}>Отключить</button><button class="btn primary" id="syncAll" ${state.busy||activeSync()?"disabled":""}>↻ Обновить всё</button>`:`<button class="btn primary" id="connect" ${busy()}>Подключить аккаунт</button>`}</div></div>`}
+function authPanel(){return `<div class="connect-panel"><div class="connect-icon">${state.account?"✓":"⇄"}</div><div class="connect-copy"><h3>${state.account?`Подключён: ${esc(state.account.name)}`:"Подключите аккаунт Boosty"}</h3><p>${state.account?"Авторы и каталоги обновляются автоматически после подключения.":"Вставьте полный JSON cookies или выберите файл. Токен хранится только до закрытия приложения."}</p></div><div class="head-actions">${state.account?`<button class="btn" id="disconnect" ${busy()}>Отключить</button><button class="btn primary" id="syncAll" ${state.busy||activeSync()?"disabled":""}>↻ Обновить всё</button>`:`<button class="btn primary" id="connect" ${busy()}>Подключить аккаунт</button>`}</div></div>`}
 function activeSync(){return ["queued","running"].includes(state.sync?.status)}
 function syncMarkup(){let x=state.sync||{};if(x.status==="idle"||state.page==="author-profile"&&x.status==="done")return "";let progress=x.total?Math.round(x.completed*100/x.total):0;return `<div class="sync-banner ${activeSync()?"running":""}"><div class="sync-copy"><b>${activeSync()?"↻ Автоматическая синхронизация":x.status==="done"?"✓ Каталоги обновлены":x.status==="error"?"Синхронизация остановлена":"Синхронизация завершена"}</b><span>${esc(x.message||"")}${x.current?" · "+esc(x.current):""}</span><span class="muted">${x.total?`${x.completed}/${x.total} авторов · `:""}${x.posts||0} публикаций${x.errors?" · ошибок: "+x.errors:""}</span>${activeSync()?`<div class="progress"><span style="width:${progress}%"></span></div>`:""}</div>${activeSync()?'<button class="btn" id="syncStop">Остановить</button>':state.account?'<button class="btn ghost" id="syncAllBanner">Обновить снова</button>':""}</div>`}
 const collator=new Intl.Collator("ru",{numeric:true,sensitivity:"base"});
@@ -117,7 +117,7 @@ function authorProfile(){
 }
 function updatePanel(){
  let u=state.update||{},checked=u.checked_at?new Date(u.checked_at*1000).toLocaleString("ru-RU"):"—";
- return `<section class="panel update-panel"><div class="update-top"><div><h3>Обновления приложения</h3><p class="sub">Установленная версия: <b>v${esc(u.current||"0.5.2")}</b>${u.latest?" · на GitHub: v"+esc(u.latest):""}</p></div><span class="pill ${u.status==="current"||u.status==="installed"?"success-pill":""}">${u.status==="available"?"Есть обновление":u.status==="error"?"Проверка не удалась":u.status==="current"||u.status==="installed"?"Актуальная версия":"Не проверено"}</span></div><label class="update-toggle"><input type="checkbox" id="autoUpdate" ${u.enabled!==false?"checked":""}><span><b>Автоматически обновляться при запуске</b><small>Обновления с github.com/14zx/BoostyDownloader устанавливаются до начала загрузок. Медиатека, настройки и файлы не затрагиваются.</small></span></label><p class="sub">${esc(u.message||"Проверяйте новые версии на GitHub.")} · Последняя проверка: ${esc(checked)}</p><div class="head-actions"><button class="btn" id="checkUpdate" ${busy()}>↻ Проверить сейчас</button>${u.status==="available"&&u.enabled===false?`<button class="btn primary" id="scheduleUpdate" ${u.pending?"disabled":""}>${u.pending?"Запланировано":"Установить при следующем запуске"}</button>`:""}<a class="btn ghost" href="https://github.com/14zx/BoostyDownloader" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div></section>`;
+ return `<section class="panel update-panel"><div class="update-top"><div><h3>Обновления приложения</h3><p class="sub">Установленная версия: <b>v${esc(u.current||"0.5.3")}</b>${u.latest?" · на GitHub: v"+esc(u.latest):""}</p></div><span class="pill ${u.status==="current"||u.status==="installed"?"success-pill":""}">${u.status==="available"?"Есть обновление":u.status==="error"?"Проверка не удалась":u.status==="current"||u.status==="installed"?"Актуальная версия":"Не проверено"}</span></div><label class="update-toggle"><input type="checkbox" id="autoUpdate" ${u.enabled!==false?"checked":""}><span><b>Автоматически обновляться при запуске</b><small>Обновления с github.com/14zx/BoostyDownloader устанавливаются до начала загрузок. Медиатека, настройки и файлы не затрагиваются.</small></span></label><p class="sub">${esc(u.message||"Проверяйте новые версии на GitHub.")} · Последняя проверка: ${esc(checked)}</p><div class="head-actions"><button class="btn" id="checkUpdate" ${busy()}>↻ Проверить сейчас</button>${u.status==="available"&&u.enabled===false?`<button class="btn primary" id="scheduleUpdate" ${u.pending?"disabled":""}>${u.pending?"Запланировано":"Установить при следующем запуске"}</button>`:""}<a class="btn ghost" href="https://github.com/14zx/BoostyDownloader" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div></section>`;
 }
 function render(){
  let m=$("#main"),p=state.page;
@@ -136,10 +136,105 @@ function render(){
 }
 function modal(title,content){$("#modalRoot").innerHTML=`<div class="modalback" id="backdrop"><div class="modal"><div class="modalhead"><b>${title}</b><button class="btn" id="closeModal" aria-label="Закрыть">✕</button></div>${content}<div id="modalError" class="modalerror" role="alert"></div></div></div>`;$("#closeModal").onclick=closeModal;$("#backdrop").onclick=e=>{if(e.target.id==="backdrop")closeModal()}}
 function closeModal(){$("#modalRoot").innerHTML=""}
+// Credentials are parsed in the browser. The local API receives only accessToken.
+const AUTH_IMPORT_LIMIT=1024*1024;
+function cleanAccessToken(value){
+ if(typeof value!=="string")throw Error("Access token не найден.");
+ const token=value.trim().replace(/^Bearer\s+/i,"");
+ if(!/^[!-~]{10,8192}$/.test(token))throw Error("Некорректный access token.");
+ return token;
+}
+function decodeAuthCookie(value){
+ if(value&&typeof value==="object"&&!Array.isArray(value))return value;
+ if(typeof value!=="string")throw Error("Некорректное значение cookie auth.");
+ let text=value.trim();
+ for(let depth=0;depth<3;depth++){
+  try{const parsed=JSON.parse(text);if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))return parsed}catch{}
+  try{const decoded=decodeURIComponent(text);if(decoded===text)break;text=decoded}catch{break}
+ }
+ throw Error("Не удалось прочитать cookie auth.");
+}
+function parseAuthJSON(text){
+ if(typeof text!=="string"||!text.trim())throw Error("Вставьте JSON или выберите файл.");
+ if(text.length>AUTH_IMPORT_LIMIT)throw Error("JSON слишком большой (максимум 1 МБ).");
+ let root;
+ try{root=JSON.parse(text.replace(/^\uFEFF/,"").trim())}catch{throw Error("Некорректный JSON. Скопируйте экспорт полностью, включая скобки.")}
+ if(root&&typeof root==="object"&&!Array.isArray(root)){
+  if(typeof root.auth_token==="string"||typeof root.accessToken==="string")
+   return cleanAccessToken(root.auth_token||root.accessToken);
+ }
+ const rows=Array.isArray(root)?root:Array.isArray(root?.cookies)?root.cookies:root?.name==="auth"?[root]:[];
+ const candidates=rows.filter(c=>c&&typeof c==="object"&&c.name==="auth"&&typeof c.domain==="string"&&["boosty.to",".boosty.to"].includes(c.domain.toLowerCase()));
+ if(!candidates.length)throw Error("В JSON нет cookie auth для boosty.to. Экспортируйте cookies после входа в аккаунт.");
+ const tokens=new Set();
+ for(const c of candidates){try{tokens.add(cleanAccessToken(decodeAuthCookie(c.value).accessToken))}catch{}}
+ if(!tokens.size)throw Error("Cookie auth найден, но accessToken отсутствует или повреждён.");
+ if(tokens.size>1)throw Error("В экспорте несколько разных сессий Boosty. Экспортируйте cookies нужного аккаунта заново.");
+ return [...tokens][0];
+}
 function connectModal(){
- modal("Подключение Boosty",`<p>Вставьте access token (auth_token) из вашего существующего config.json или выберите этот файл.</p><form id="tokenForm"><label for="token" class="muted">Access token</label><input id="token" class="field full" type="password" autocomplete="off" placeholder="auth_token" required><label class="file-label">Выбрать config.json / cookies.json<input type="file" id="configFile" accept=".json,application/json"></label><p>Только токен отправляется локальному серверу и затем в API Boosty. Он не сохраняется в базе данных или журнале.</p><button class="btn primary full" type="submit">Проверить и подключить</button></form>`);
- $("#configFile").onchange=async e=>{try{let f=e.target.files[0];if(!f||f.size>1024*1024)throw Error("Некорректный файл.");let config=JSON.parse(await f.text());let token=config.auth_token||config.accessToken;if(Array.isArray(config)){let c=config.find(x=>x.name==="auth"&&["boosty.to",".boosty.to"].includes(x.domain));if(c){let parsed=JSON.parse(decodeURIComponent(c.value));token=parsed.accessToken}}if(typeof token!=="string")throw Error("В файле нет access token.");$("#token").value=token;$("#modalError").textContent=""}catch(e){$("#modalError").textContent=e.message}};
- $("#tokenForm").onsubmit=async e=>{e.preventDefault();let b=e.target.querySelector("button");b.disabled=true;try{await api("/api/auth/connect",{token:$("#token").value});closeModal();await refresh();toast("Аккаунт подключён. Началась автоматическая синхронизация.")}catch(err){$("#modalError").textContent=err.message;b.disabled=false}};
+ modal("Подключение Boosty",`<p>Вставьте полный экспорт cookies из браузера, без ручного поиска токена.</p><form id="tokenForm" autocomplete="off">
+ <div class="auth-tabs" role="tablist" aria-label="Способ подключения"><button type="button" class="active" id="authJsonTab" role="tab" aria-selected="true" aria-controls="authJsonPanel">JSON / Cookies</button><button type="button" id="authTokenTab" role="tab" aria-selected="false" aria-controls="authTokenPanel">Access token</button></div>
+ <div id="authJsonPanel" role="tabpanel" aria-labelledby="authJsonTab">
+ <label for="authJson" class="auth-label">Экспорт cookies (JSON)</label>
+ <textarea id="authJson" class="field full auth-json" rows="7" maxlength="1048576" placeholder="Вставьте сюда весь JSON, начиная с [ или {" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+ <div class="auth-file-row"><label for="configFile">Или выбрать JSON-файл</label><input type="file" id="configFile" accept=".json,application/json"></div>
+ <div id="authImportStatus" class="auth-import-status" role="status" aria-live="polite">Программа сама найдёт cookie auth и извлечёт accessToken.</div>
+ </div>
+ <div id="authTokenPanel" role="tabpanel" aria-labelledby="authTokenTab" hidden>
+ <label for="token" class="auth-label">Access token</label><input id="token" class="field full" type="password" autocomplete="off" spellcheck="false" placeholder="auth_token">
+ </div>
+ <p class="auth-privacy">JSON обрабатывается локально. Только access token передаётся локальному серверу и API Boosty; остальные cookies и refreshToken не сохраняются.</p><button class="btn primary full" id="authSubmit" type="submit">Проверить и подключить</button></form>`);
+ const form=$("#tokenForm"),paste=$("#authJson"),file=$("#configFile"),manual=$("#token"),status=$("#authImportStatus"),err=$("#modalError"),submit=$("#authSubmit"),jsonTab=$("#authJsonTab"),tokenTab=$("#authTokenTab");
+ let mode="json",importedToken="",revision=0,pending=false;
+ const hint="Программа сама найдёт cookie auth и извлечёт accessToken.";
+ function setStatus(message,good=false){status.textContent=message;status.classList.toggle("ready",good)}
+ function switchMode(next){
+  if(pending||mode===next)return;
+  revision++;mode=next;importedToken="";paste.value="";manual.value="";file.value="";err.textContent="";setStatus(hint);submit.disabled=false;
+  jsonTab.classList.toggle("active",next==="json");tokenTab.classList.toggle("active",next==="token");
+  jsonTab.setAttribute("aria-selected",String(next==="json"));tokenTab.setAttribute("aria-selected",String(next==="token"));
+  $("#authJsonPanel").hidden=next!=="json";$("#authTokenPanel").hidden=next!=="token";
+  (next==="json"?paste:manual).focus();
+ }
+ jsonTab.onclick=()=>switchMode("json");tokenTab.onclick=()=>switchMode("token");
+ paste.oninput=()=>{
+  revision++;importedToken="";file.value="";err.textContent="";submit.disabled=false;
+  if(!paste.value.trim()){setStatus(hint);return}
+  try{parseAuthJSON(paste.value);setStatus("JSON распознан. Токен найден — можно подключаться.",true)}catch{setStatus("Вставьте полный JSON. Формат будет проверен при подключении.")}
+ };
+ file.onchange=async()=>{
+  const selected=file.files[0];if(!selected)return;
+  const ticket=++revision;importedToken="";paste.value="";err.textContent="";submit.disabled=true;setStatus("Читаю JSON-файл…");
+  try{
+   if(selected.size>AUTH_IMPORT_LIMIT)throw Error("Файл слишком большой (максимум 1 МБ).");
+   const token=parseAuthJSON(await selected.text());
+   if(ticket!==revision||!form.isConnected)return;
+   importedToken=token;setStatus("JSON-файл прочитан. Токен найден — можно подключаться.",true);
+  }catch(e){if(ticket===revision&&form.isConnected){err.textContent=e.message;setStatus(hint)}}
+  finally{if(ticket===revision&&form.isConnected)submit.disabled=false}
+ };
+ form.onsubmit=async e=>{
+  e.preventDefault();if(pending)return;
+  err.textContent="";
+  let token;
+  try{
+   token=mode==="json"?(paste.value.trim()?parseAuthJSON(paste.value):importedToken||parseAuthJSON("")):cleanAccessToken(manual.value);
+  }catch(e){err.textContent=e.message;return}
+  // As soon as parsed, discard the raw export and keep only the token for a retry.
+  if(mode==="json"){importedToken=token;paste.value="";file.value="";setStatus("Токен извлечён. Проверяю подключение…",true)}
+  pending=true;revision++;submit.disabled=true;jsonTab.disabled=true;tokenTab.disabled=true;paste.disabled=true;file.disabled=true;manual.disabled=true;
+  submit.textContent="Проверяю…";
+  try{
+   await api("/api/auth/connect",{token});
+   importedToken="";manual.value="";if(form.isConnected)closeModal();
+   await refresh();toast("Аккаунт подключён. Началась автоматическая синхронизация.");
+  }catch(e){
+   if(form.isConnected){err.textContent=e.message;if(mode==="json")setStatus("Токен найден. Можно повторить или вставить свежий JSON.",true)}
+  }finally{
+   token="";pending=false;submit.disabled=false;jsonTab.disabled=false;tokenTab.disabled=false;paste.disabled=false;file.disabled=false;manual.disabled=false;submit.textContent="Проверить и подключить";
+  }
+ };
 }
 function addAuthorModal(){modal("Добавить автора",`<p>Вставьте ссылку на страницу Boosty или имя автора. Для публичного профиля токен необязателен.</p><form id="authorForm"><input class="field full" id="authorUrl" placeholder="https://boosty.to/author" required><button class="btn primary full" style="margin-top:12px" type="submit">Найти и добавить</button></form>`);$("#authorForm").onsubmit=async e=>{e.preventDefault();let b=e.target.querySelector("button");b.disabled=true;try{let r=await api("/api/authors/add",{url:$("#authorUrl").value});closeModal();await refresh();toast("Добавлен: "+r.author.name)}catch(err){$("#modalError").textContent=err.message;b.disabled=false}}}
 function seriesItems(x,key){

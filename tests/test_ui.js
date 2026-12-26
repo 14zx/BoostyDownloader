@@ -55,3 +55,27 @@ assert.ok(context.profileResult.profile.includes("&lt;script&gt;"));
 assert.ok(!context.profileResult.profile.includes("<script>alert"));
 assert.ok(context.profileResult.tagMarkup.includes("Последний пост"));
 console.log("Author profile test: reverse chronology, timestamp tie-break, date filters, tag dates and safe excerpt rendering verified.");
+
+// Entire cookie export is parsed locally; fixtures are intentionally fictional.
+const token="fake-boosty-access-token-for-tests";
+const cookieValue=JSON.stringify({accessToken:token,refreshToken:"fake-unused-refresh",expiresAt:1999999999999});
+const partialEncoding=encodeURIComponent(cookieValue).replace(/^%7B/,"{").replace(/%7D$/,"}");
+const cookie=(value,domain=".boosty.to")=>({name:"auth",domain,path:"/",value});
+const noise={name:"analytics_fake",domain:".boosty.to",value:"unrelated-cookie"};
+const parseJSON=value=>vm.runInContext("parseAuthJSON("+JSON.stringify(value)+")",context);
+for(const value of [partialEncoding,encodeURIComponent(cookieValue),cookieValue,encodeURIComponent(encodeURIComponent(cookieValue))]){
+  assert.equal(parseJSON(JSON.stringify([noise,null,cookie(value)])),token);
+}
+assert.equal(parseJSON(JSON.stringify({cookies:[cookie(partialEncoding)]})),token);
+assert.equal(parseJSON(JSON.stringify(cookie(cookieValue,"boosty.to"))),token);
+assert.equal(parseJSON(JSON.stringify({auth_token:token})),token);
+assert.equal(parseJSON("\uFEFF"+JSON.stringify({accessToken:"Bearer "+token})),token);
+assert.equal(parseJSON(JSON.stringify([cookie(cookieValue),cookie(cookieValue,"boosty.to")])),token);
+assert.equal(parseJSON(JSON.stringify([cookie("broken"),cookie(cookieValue)])),token);
+assert.throws(()=>parseJSON("[not json"),/Некорректный JSON/);
+assert.throws(()=>parseJSON(JSON.stringify([cookie(cookieValue,"evil.example"),noise])),/нет cookie auth/);
+assert.throws(()=>parseJSON(JSON.stringify([cookie('{"refreshToken":"fake-unused-refresh"}')])),/accessToken отсутствует/);
+assert.throws(()=>parseJSON(JSON.stringify([cookie(cookieValue),cookie(JSON.stringify({accessToken:"another-fake-test-token"}))])),/несколько разных сессий/);
+assert.throws(()=>parseJSON(JSON.stringify({accessToken:"invalid token with spaces"})),/Некорректный access token/);
+assert.throws(()=>parseJSON("x".repeat(1024*1024+1)),/слишком большой/);
+console.log("JSON auth test: full exports, percent encoding, wrappers, configs, invalid and conflicting sessions verified.");
